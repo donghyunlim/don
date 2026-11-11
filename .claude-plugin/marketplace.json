@@ -1,15 +1,15 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "don",
-  "description": "ha family entry point plus staged development, delegation, handoff, intent check, visual decision pages, and Korean writing skills for Claude Code and Codex",
+  "description": "ha family entry point plus staged development, delegation, handoff, intent check, visual decision pages, Korean writing, and own-voice messaging skills for Claude Code and Codex",
   "owner": {
     "name": "donny"
   },
   "plugins": [
     {
       "name": "don",
-      "description": "ha family entry point plus staged development, delegation, handoff, intent check, visual decision pages, and Korean writing skills",
-      "version": "0.1.0",
+      "description": "ha family entry point plus staged development, delegation, handoff, intent check, visual decision pages, Korean writing, and own-voice messaging skills",
+      "version": "0.2.0",
       "source": "./",
       "category": "productivity",
       "tags": ["orchestration", "agents", "staged-development", "delegation"]

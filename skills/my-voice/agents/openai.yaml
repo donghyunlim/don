@@ -1,0 +1,6 @@
+interface:
+  display_name: "My Voice"
+  short_description: "본인 명의로 나가는 Slack 메시지와 메일을 본인이 직접 쓴 것처럼 쓰거나 다듬습니다"
+  default_prompt: "$don:my-voice로 이 초안을 내 말투로 다듬어 줘."
+policy:
+  allow_implicit_invocation: true

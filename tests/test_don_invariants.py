@@ -503,6 +503,47 @@ class DonInvariantTests(unittest.TestCase):
         tracks = (DON_ROOT / "skills/ha/references/tracks.md").read_text()
         self.assertIn("`don:visual-ask`", tracks.split("## 프로토타입", 1)[1].split("## ", 1)[0])
 
+    def test_my_voice_ships_on_both_runtimes_without_personal_data(self):
+        skill_dir = DON_ROOT / "skills/my-voice"
+        frontmatter = (skill_dir / "SKILL.md").read_text().split("---", 2)[1]
+        self.assertRegex(frontmatter, r"(?m)^name: my-voice$")
+        self.assertIn("Not for documents, reports, code, commit messages", frontmatter)
+        metadata = (skill_dir / "agents/openai.yaml").read_text()
+        self.assertIn("$don:my-voice", metadata)
+        self.assertRegex(metadata, r"(?m)^policy:\n  allow_implicit_invocation: true$")
+        for rel in ("scripts/lint.py", "references/profile-building.md"):
+            self.assertTrue((skill_dir / rel).exists(), rel)
+        body = (skill_dir / "SKILL.md").read_text()
+        for needed in ("~/.claude/don/voice/profile.md", "~/.claude/don/voice/samples.md",
+                       "사용자가 보내라고 명시하지 않았으면 전송하지 않는다"):
+            self.assertIn(needed, body)
+        # 개인 프로필과 표본은 플러그인에 동봉하지 않는다.
+        shipped = {p.name for p in skill_dir.rglob("*") if p.is_file()}
+        self.assertFalse({"profile.md", "samples.md"} & shipped)
+        rules = (DON_ROOT / "skills/setup/assets/global-rules.md").read_text()
+        self.assertIn("- Voice: use `don:my-voice`", rules)
+        setup = (DON_ROOT / "skills/setup/SKILL.md").read_text()
+        self.assertIn("셋업은 이 폴더를 만들거나 복사하거나 지우지 않는다", setup)
+
+    def test_my_voice_lint_blocks_untyped_characters(self):
+        import subprocess
+        import sys
+        lint = DON_ROOT / "skills/my-voice/scripts/lint.py"
+
+        def run(text, *flags):
+            return subprocess.run([sys.executable, str(lint), *flags], input=text,
+                                  capture_output=True, text=True)
+
+        bad = run("\u2022 항목\n메일\u00b7통화 \u2014 확정\n")
+        self.assertEqual(1, bad.returncode, bad.stdout)
+        self.assertEqual(3, bad.stdout.count("ERROR"), bad.stdout)
+        good = run("- 항목\n넵 4시 이후면 가능합니다!\n")
+        self.assertEqual(0, good.returncode, good.stdout)
+        allowed = run("메일\u00b7통화\n", "--allow", "\u00b7")
+        self.assertEqual(0, allowed.returncode, allowed.stdout)
+        fixed = run("\u2022 항목 \u2014 끝\u2026\n", "--fix")
+        self.assertEqual("- 항목 - 끝..\n", fixed.stdout)
+
     def test_handoff_receiver_rechecks_decisions_and_completion_claims(self):
         handoff = (DON_ROOT / "skills/handoff/SKILL.md").read_text()
         self.assertIn(
@@ -549,7 +590,7 @@ class DonInvariantTests(unittest.TestCase):
         self.assertIn("애매하면 `/ha`만 부르면 된다", readme)
         self.assertIn("(skills/ha/references/tracks.md)", readme)
         self.assertNotIn("총 20개 skill", readme)
-        self.assertIn("총 13개 skill", readme)
+        self.assertIn("총 14개 skill", readme)
         self.assertNotIn("같은 목표의 재시도가 계속 쌓일 때", readme)
         engine = (DON_ROOT / "skills/ha/SKILL.md").read_text()
         self.assertEqual(1, engine.count(exception))

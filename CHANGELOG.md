@@ -2,6 +2,13 @@
 
 이 문서는 don 플러그인의 변경 이력이다.
 
+## [0.2.0] - 2026-11-11
+
+- `my-voice` 스킬을 추가했다. 본인 명의로 나가는 Slack 메시지와 메일을 본인이 직접 쓴 것처럼 쓰거나, 다른 스킬이나 AI가 만든 초안을 보내기 직전에 다듬는다. 금지 문자 검사 스크립트, 긴 글을 본문과 스레드 댓글로 나누는 규칙, 새 맥락 서브에이전트의 판별 검사를 포함한다.
+- 개인 말투 프로필과 표본은 플러그인에 넣지 않고 `~/.claude/don/voice/`(`profile.md`, `samples.md`)에 둔다. 프로필이 없으면 스킬이 본인 메시지를 읽어 만든다.
+- 전역 관리 구역에 `Voice` 연결 규칙을 추가했다. `don:setup`은 말투 프로필의 유무만 알리고 만들거나 복사하지 않는다.
+- 스킬은 총 14개다.
+
 ## [0.1.0] - 2026-11-11
 
 - wrxp 0.1.81의 범용 스킬 13개(`ha`, `haq`, `haqq`, `haqqq`, `staged-development`, `code-delegation`, `search-delegation`, `handoff`, `intent-anchor`, `korean-polish`, `structured-share-thing`, `visual-ask`, `setup`)를 don 플러그인으로 분리했다. 호출명은 `don:<스킬>`이다.

@@ -2,7 +2,7 @@
 
 > 필요한 사용자 결정만 질문하고, 작업 속성에 맞는 모델로 실행한 뒤 근거를 검증하는 범용 reasoning-and-execution 파이프라인.
 
-[![version](https://img.shields.io/badge/version-0.1.0-blue.svg)](./package.json)
+[![version](https://img.shields.io/badge/version-0.2.0-blue.svg)](./package.json)
 [![license](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 [![marketplace](https://img.shields.io/badge/marketplace-donghyunlim-orange.svg)](https://github.com/donghyunlim/don)
 
@@ -26,7 +26,7 @@ Knife family는 `shared/reasoning-framework.md`의 9원칙을 따른다.
 
 `/haq`·`/haqq`·`/haqqq`는 질문 상한만 전달한다. **질문 깊이와 모델 라우팅은 서로 독립적인 축이다.** 동시 위임 수는 런타임이 공개한 한도를 따르며, 미확인 또는 위임 불가 시 1로 폴백한다.
 
-추가로 단계별 협업의 `staged-development`, 맥락 기반 검색 위임의 `search-delegation`, 세션 인계의 `handoff`, 의도 대조의 `intent-anchor`, 합의된 구현 위임의 `code-delegation`, 전역 연결 관리의 `setup`, 복잡한 맥락을 구조화한 공유 메시지로 정리하는 `structured-share-thing`, 완성된 한국어 산출물을 최종 교정하는 `korean-polish`, 눈으로 봐야 판단하는 결정이 많을 때 비교 페이지를 띄워 묻는 `visual-ask`가 있다. 총 13개 skill.
+추가로 단계별 협업의 `staged-development`, 맥락 기반 검색 위임의 `search-delegation`, 세션 인계의 `handoff`, 의도 대조의 `intent-anchor`, 합의된 구현 위임의 `code-delegation`, 전역 연결 관리의 `setup`, 복잡한 맥락을 구조화한 공유 메시지로 정리하는 `structured-share-thing`, 완성된 한국어 산출물을 최종 교정하는 `korean-polish`, 눈으로 봐야 판단하는 결정이 많을 때 비교 페이지를 띄워 묻는 `visual-ask`, 본인 명의로 나가는 Slack 메시지와 메일을 본인이 직접 쓴 것처럼 쓰고 다듬는 `my-voice`가 있다. 총 14개 skill.
 
 **핵심 철학**: Knife family는 controller가 의도를 통합하고 의존성 그래프의 독립 단위를 실행한다.
 
@@ -141,6 +141,14 @@ don은 wrxp 0.1.81의 범용 스킬을 분리한 플러그인이다. 웍스피�
 
 `/don:visual-ask`(Codex에서는 `$don:visual-ask`)는 전/후 스크린샷, 디자인·배치 시안, 목업처럼 눈으로 봐야 판단하는 결정이 많을 때 채팅 질문 대신 결정 페이지를 띄웁니다. 왼쪽 레일에 페이지별 결정 상태와 전체 진행이 보이고, 본문에서는 선택지를 같은 자리에서 바꿔 보거나 나란히 놓고 승인·수정 필요·기각 또는 A/B/C 중 하나를 고른 뒤 의견을 남깁니다. 고른 답은 바로 저장되어 에이전트가 읽고 반영합니다. Claude에서는 비공개 아티팩트로 게시하고, 아티팩트가 없으면(Codex 등) 이 컴퓨터에서만 열리는 로컬 서버로 띄워 `answers.json`에 모읍니다. `ha` 계열에서 이런 질문이 많아지면 자동으로 이 페이지를 씁니다. 자세한 절차는 [스킬 본문](./skills/visual-ask/SKILL.md)에 있습니다.
 
+### 내 말투로 쓰기
+
+`/don:my-voice`(Codex에서는 `$don:my-voice`)는 본인 명의로 나가는 Slack 메시지와 메일을 본인이 직접 쓴 것처럼 쓰거나, 다른 스킬이나 AI가 만든 초안을 보내기 직전에 본인 말투로 다듬습니다. "내 말투로 답장 써 줘", "이거 뭐라고 답하지" 같은 요청에는 자동으로 실행되고, 후단계로 쓸 때는 초안을 붙여 명시 호출합니다.
+
+말투는 사람마다 다르므로 플러그인에는 방법만 있고, 개인 말투 프로필과 실제 메시지 표본은 `~/.claude/don/voice/`(`profile.md`, `samples.md`)에 둡니다. 처음 쓸 때 "내 말투 프로필 만들어 줘"라고 하면 본인이 보낸 메시지를 읽어 프로필을 만듭니다. 이 폴더에는 실명과 업무 내용이 들어가므로 저장소에 올리지 않습니다.
+
+결과물은 세 단계로 확인합니다. 금지 문자 검사 스크립트가 긴 줄표, 가운뎃점, 직접 입력한 불릿 문자 같은 글자를 막고, 긴 글은 본문과 스레드 댓글로 나누며, 중요한 글은 내용을 모르는 서브에이전트가 표본과 비교해 어색한 구절을 짚습니다. Slack 목록은 `- `로 써서 메신저의 목록 서식이 되게 하고, 기본 전달 방식은 초안 저장이며 직접 전송은 지시받았을 때만 합니다. 자세한 절차는 [스킬 본문](./skills/my-voice/SKILL.md)에 있습니다.
+
 ### 🗡️ Knife family (runtime-bounded task graph)
 
 #### /don:ha — 기본 knife (default)
@@ -231,6 +239,7 @@ don의 모든 설계 결정은 publicly verifiable 연구에 근거한다. 구�
 |---|---|
 | 문제가 한 갈래로 수렴, 산출물 단일 | `/don:ha` 계열 (knife) |
 | 크거나 되돌리기 어려운 개발, 제품 방향이 정해지지 않은 작업 | `/don:staged-development` |
+| 본인 이름으로 보낼 Slack 메시지나 메일, 보내기 직전 초안 다듬기 | `/don:my-voice` |
 
 ## License
 
