@@ -2,7 +2,7 @@
 
 > 필요한 사용자 결정만 질문하고, 작업 속성에 맞는 모델로 실행한 뒤 근거를 검증하는 범용 reasoning-and-execution 파이프라인.
 
-[![version](https://img.shields.io/badge/version-0.2.0-blue.svg)](./package.json)
+[![version](https://img.shields.io/badge/version-0.2.1-blue.svg)](./package.json)
 [![license](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 [![marketplace](https://img.shields.io/badge/marketplace-donghyunlim-orange.svg)](https://github.com/donghyunlim/don)
 
@@ -135,7 +135,7 @@ don은 wrxp 0.1.81의 범용 스킬을 분리한 플러그인이다. 웍스피�
 
 ### 구조화한 공유 메시지
 
-`/don:structured-share-thing`(Codex에서는 `$don:structured-share-thing`)은 복잡한 맥락을 처음 보는 사람(CTO, 리드, 다른 팀)에게 보낼 한국어 Slack·DM 공유 초안으로 정리합니다. 순서는 문제 → 왜 해결해야 하는가 → 막혀 있던 이유 → 진행 방향 → 현재 상황 → 안 되는 경우이고, "이렇게 진행하겠습니다, 문제가 있으면 말씀 부탁드립니다"로 마무리합니다. 결론이나 작업 결과부터 꺼내지 않고, 승인 요청 형식을 쓰지 않으며, 초안만 만들고 전송하지 않습니다. "이 상황 정리해서 공유 초안 써 줘" 같은 요청에는 자동으로 실행됩니다. 자세한 규칙은 [스킬 본문](./skills/structured-share-thing/SKILL.md)에 있습니다.
+`/don:structured-share-thing`(Codex에서는 `$don:structured-share-thing`)은 복잡한 맥락을 처음 보는 사람(CTO, 리드, 다른 팀)에게 보낼 한국어 Slack·DM 공유 초안으로 정리합니다. 순서는 문제 → 왜 해결해야 하는가 → 막혀 있던 이유 → 진행 방향 → 현재 상황 → 안 되는 경우이고, "이렇게 진행하겠습니다, 문제가 있으면 말씀 부탁드립니다"로 마무리합니다. 결론이나 작업 결과부터 꺼내지 않고, 승인 요청 형식을 쓰지 않으며, 초안만 만들고 전송하지 않습니다. 개인 말투 프로필이 있으면 완성한 초안을 `don:my-voice`로 한 번 다듬어 보여 줍니다. "이 상황 정리해서 공유 초안 써 줘" 같은 요청에는 자동으로 실행됩니다. 자세한 규칙은 [스킬 본문](./skills/structured-share-thing/SKILL.md)에 있습니다.
 
 ### 보면서 결정하는 페이지
 
