@@ -1,0 +1,4 @@
+body { font-family: system-ui, sans-serif; margin: 24px; }
+.toolbar { display: flex; gap: 16px; margin-bottom: 12px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid #ddd; padding: 6px 8px; text-align: left; }

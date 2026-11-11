@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>주문 목록</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>주문 목록</h1>
+  <div class="toolbar">
+    <label>상태
+      <select id="status">
+        <option value="">전체</option>
+        <option value="paid">결제완료</option>
+        <option value="shipped">배송중</option>
+        <option value="cancelled">취소</option>
+      </select>
+    </label>
+    <label>시작일 <input type="date" id="from"></label>
+    <label>종료일 <input type="date" id="to"></label>
+  </div>
+  <table>
+    <thead><tr><th>주문번호</th><th>주문일</th><th>고객</th><th>상태</th><th>금액</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

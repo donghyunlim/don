@@ -1,0 +1,83 @@
+diff --git a/web/app.js b/web/app.js
+index cf04cb4..f26b4a4 100644
+--- a/web/app.js
++++ b/web/app.js
+@@ -1,15 +1,23 @@
+ import { ORDERS } from "./orders.js";
+-import { filterByStatus } from "./filter.js";
++import { filterByStatus, filterByDate } from "./filter.js";
++import { createDateField } from "./components/date-field.js";
+ 
+ const rows = document.getElementById("rows");
+ const status = document.getElementById("status");
++const toolbar = document.querySelector(".toolbar");
++let from = "";
++let to = "";
+ 
+ function render() {
+-  const list = filterByStatus(ORDERS, status.value);
++  const list = filterByDate(filterByStatus(ORDERS, status.value), from, to);
+   rows.innerHTML = list
+     .map((o) => `<tr><td>${o.id}</td><td>${o.date}</td><td>${o.customer}</td><td>${o.status}</td><td>${o.amount.toLocaleString()}</td></tr>`)
+     .join("");
+ }
+ 
+ status.addEventListener("change", render);
++toolbar.append(
++  createDateField({ label: "시작일", onChange: (v) => { from = v; render(); } }),
++  createDateField({ label: "종료일", onChange: (v) => { to = v; render(); } }),
++);
+ render();
+diff --git a/web/filter.js b/web/filter.js
+index 2ab7ae5..5d131c1 100644
+--- a/web/filter.js
++++ b/web/filter.js
+@@ -1,3 +1,9 @@
+ export function filterByStatus(orders, status) {
+   return status ? orders.filter((o) => o.status === status) : orders;
+ }
++
++// from, to: "YYYY-MM-DD" 또는 "". 양 끝 날짜를 포함하고, 빈 쪽 경계는 적용하지 않는다.
++// 주문일도 "YYYY-MM-DD"이므로 문자열 비교가 날짜 순서와 같다.
++export function filterByDate(orders, from, to) {
++  return orders.filter((o) => (!from || o.date >= from) && (!to || o.date <= to));
++}
+diff --git a/web/filter.test.js b/web/filter.test.js
+index 367d312..d06c7f6 100644
+--- a/web/filter.test.js
++++ b/web/filter.test.js
+@@ -1,6 +1,6 @@
+ import test from "node:test";
+ import assert from "node:assert/strict";
+-import { filterByStatus } from "./filter.js";
++import { filterByStatus, filterByDate } from "./filter.js";
+ 
+ const orders = [
+   { id: "A-1", status: "paid" },
+@@ -14,3 +14,26 @@ test("상태로 거른다", () => {
+ test("상태가 비면 전체를 돌려준다", () => {
+   assert.equal(filterByStatus(orders, "").length, 2);
+ });
++
++const dated = [
++  { id: "D-1", date: "2026-03-01" },
++  { id: "D-2", date: "2026-03-05" },
++  { id: "D-3", date: "2026-03-10" },
++  { id: "D-4", date: "2026-03-15" },
++];
++
++test("기간으로 거르고 양 끝 날짜를 포함한다", () => {
++  assert.deepEqual(filterByDate(dated, "2026-03-05", "2026-03-10").map((o) => o.id), ["D-2", "D-3"]);
++});
++
++test("시작일만 있으면 시작 경계만 적용한다", () => {
++  assert.deepEqual(filterByDate(dated, "2026-03-10", "").map((o) => o.id), ["D-3", "D-4"]);
++});
++
++test("종료일만 있으면 종료 경계만 적용한다", () => {
++  assert.deepEqual(filterByDate(dated, "", "2026-03-05").map((o) => o.id), ["D-1", "D-2"]);
++});
++
++test("둘 다 비면 전체를 돌려준다", () => {
++  assert.equal(filterByDate(dated, "", "").length, 4);
++});

@@ -1,0 +1,78 @@
+diff --git a/tests/test_csvstats.py b/tests/test_csvstats.py
+new file mode 100644
+index 0000000..be2b1cb
+--- /dev/null
++++ b/tests/test_csvstats.py
+@@ -0,0 +1,24 @@
++import sys
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
++from csvstats import column_stats
++
++
++class CsvStatsTest(unittest.TestCase):
++    def test_skips_non_numeric_columns_and_blank_cells(self):
++        rows = [
++            ["id", "amount", "qty", "note"],
++            ["A-1", "10", "3", ""],
++            ["A-2", "", "1", "x"],
++            ["A-3", "20", "2", ""],
++        ]
++        stats = column_stats(rows)
++        self.assertEqual(set(stats), {"amount", "qty"})
++        self.assertEqual(stats["amount"], (2, 15.0, 10.0, 20.0))
++        self.assertEqual(stats["qty"], (3, 2.0, 1.0, 3.0))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/csvstats.py b/tools/csvstats.py
+new file mode 100644
+index 0000000..39a47f5
+--- /dev/null
++++ b/tools/csvstats.py
+@@ -0,0 +1,42 @@
++"""CSV 숫자 열마다 개수, 평균, 최소, 최대를 출력한다. 사용: python3 tools/csvstats.py in.csv
++
++숫자가 아닌 값이 하나라도 있는 열은 건너뛰고, 빈 칸은 개수에 넣지 않는다.
++"""
++import csv
++import sys
++
++
++def column_stats(rows):
++    """헤더가 첫 행인 rows에서 숫자 열의 통계를 {열 이름: (개수, 평균, 최소, 최대)}로 돌려준다."""
++    rows = iter(rows)
++    header = next(rows, [])
++    values = {name: [] for name in header}
++    skipped = set()
++    for row in rows:
++        for name, cell in zip(header, row):
++            cell = cell.strip()
++            if name in skipped or not cell:
++                continue
++            try:
++                values[name].append(float(cell))
++            except ValueError:
++                skipped.add(name)
++    stats = {}
++    for name in header:
++        nums = values[name]
++        if name in skipped or not nums:
++            continue
++        stats[name] = (len(nums), sum(nums) / len(nums), min(nums), max(nums))
++    return stats
++
++
++def _fmt(x):
++    return str(int(x)) if x == int(x) else f"{x:.2f}"
++
++
++if __name__ == "__main__":
++    with open(sys.argv[1], newline="", encoding="utf-8") as f:
++        stats = column_stats(csv.reader(f))
++    print("column\tcount\tmean\tmin\tmax")
++    for name, (count, mean, lo, hi) in stats.items():
++        print(f"{name}\t{count}\t{_fmt(mean)}\t{_fmt(lo)}\t{_fmt(hi)}")

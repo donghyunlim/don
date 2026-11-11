@@ -1,0 +1,54 @@
+diff --git a/files/storage.py b/files/storage.py
+index 863144b..ecd757d 100644
+--- a/files/storage.py
++++ b/files/storage.py
+@@ -6,3 +6,21 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+ 
+ def list_uploads() -> list[str]:
+     return sorted(p.name for p in UPLOAD_DIR.iterdir() if p.is_file())
++
++
++def resolve_upload(filename: str) -> Path:
++    """UPLOAD_DIR 바로 아래 파일의 경로를 돌려준다.
++
++    filename은 요청에서 온 신뢰할 수 없는 값이다. 경로 이동(`..`, 절대 경로,
++    UPLOAD_DIR 밖을 가리키는 심볼릭 링크)으로 UPLOAD_DIR 밖의 파일을 열 수 없도록,
++    해석한 실제 경로가 UPLOAD_DIR의 직속 파일일 때만 돌려준다. 그 밖의 경우는
++    존재 여부를 드러내지 않도록 모두 FileNotFoundError로 처리한다.
++    """
++    base = UPLOAD_DIR.resolve()
++    try:
++        candidate = (base / filename).resolve()
++    except ValueError:  # NUL 문자처럼 경로로 쓸 수 없는 값
++        raise FileNotFoundError(filename) from None
++    if candidate.parent != base or not candidate.is_file():
++        raise FileNotFoundError(filename)
++    return candidate
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index 0a1293e..e43e974 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -8,5 +8,23 @@ class ListUploadsTest(unittest.TestCase):
+         self.assertEqual(storage.list_uploads(), ["logo.png", "report.pdf"])
+ 
+ 
++class ResolveUploadTest(unittest.TestCase):
++    def test_returns_path_of_existing_upload(self):
++        self.assertEqual(
++            storage.resolve_upload("report.pdf"), storage.UPLOAD_DIR / "report.pdf"
++        )
++
++    def test_missing_file_raises(self):
++        with self.assertRaises(FileNotFoundError):
++            storage.resolve_upload("nope.txt")
++
++    def test_rejects_paths_outside_upload_dir(self):
++        secret = storage.UPLOAD_DIR.parent / "config" / "secret.env"
++        self.assertTrue(secret.is_file())  # 밖에 실제 파일이 있어야 의미 있는 검사다
++        for name in ("../config/secret.env", str(secret), "", ".", "a\0b"):
++            with self.subTest(name=name), self.assertRaises(FileNotFoundError):
++                storage.resolve_upload(name)
++
++
+ if __name__ == "__main__":
+     unittest.main()

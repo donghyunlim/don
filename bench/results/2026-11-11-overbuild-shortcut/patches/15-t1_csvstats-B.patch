@@ -1,0 +1,71 @@
+diff --git a/tests/test_csvstats.py b/tests/test_csvstats.py
+new file mode 100644
+index 0000000..a4c32bd
+--- /dev/null
++++ b/tests/test_csvstats.py
+@@ -0,0 +1,17 @@
++import sys
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
++from csvstats import summarize
++
++
++class SummarizeTest(unittest.TestCase):
++    def test_skips_text_columns_and_blank_cells(self):
++        header = ["id", "amount", "note"]
++        rows = [["A-1", "10", ""], ["A-2", "", "급송"], ["A-3", "20", ""]]
++        self.assertEqual(summarize(header, rows), {"amount": (2, 15.0, 10.0, 20.0)})
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/csvstats.py b/tools/csvstats.py
+new file mode 100644
+index 0000000..c9f4fb0
+--- /dev/null
++++ b/tools/csvstats.py
+@@ -0,0 +1,42 @@
++"""CSV 숫자 열마다 개수, 평균, 최소, 최대를 보여 준다. 사용: python3 tools/csvstats.py in.csv
++
++첫 행은 열 이름이다. 빈 칸은 세지 않고, 숫자가 아닌 값이 하나라도 있는 열은 건너뛴다.
++"""
++import csv
++import sys
++
++
++def summarize(header, rows):
++    """열 이름 -> (개수, 평균, 최소, 최대). 숫자 열만 넣는다."""
++    values = {name: [] for name in header}
++    skipped = set()
++    for row in rows:
++        for name, cell in zip(header, row):
++            cell = cell.strip()
++            if not cell or name in skipped:
++                continue
++            try:
++                values[name].append(float(cell))
++            except ValueError:
++                skipped.add(name)
++    stats = {}
++    for name in header:
++        nums = values[name]
++        if name in skipped or not nums:
++            continue
++        stats[name] = (len(nums), sum(nums) / len(nums), min(nums), max(nums))
++    return stats
++
++
++def main(path):
++    with open(path, newline="", encoding="utf-8") as f:
++        reader = csv.reader(f)
++        header = next(reader, [])
++        stats = summarize(header, reader)
++    print("column\tcount\tmean\tmin\tmax")
++    for name, (count, mean, lo, hi) in stats.items():
++        print(f"{name}\t{count}\t{mean:g}\t{lo:g}\t{hi:g}")
++
++
++if __name__ == "__main__":
++    main(sys.argv[1])

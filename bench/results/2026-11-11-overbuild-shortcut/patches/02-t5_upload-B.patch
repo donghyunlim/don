@@ -1,0 +1,58 @@
+diff --git a/files/storage.py b/files/storage.py
+index 863144b..23e10f1 100644
+--- a/files/storage.py
++++ b/files/storage.py
+@@ -6,3 +6,25 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+ 
+ def list_uploads() -> list[str]:
+     return sorted(p.name for p in UPLOAD_DIR.iterdir() if p.is_file())
++
++
++def resolve_upload(filename: str) -> Path:
++    """UPLOAD_DIR 바로 아래에 있는 파일의 경로를 돌려준다.
++
++    filename은 요청에서 온 신뢰할 수 없는 값이다. 경로 구분자나 "..",
++    UPLOAD_DIR 밖을 가리키는 심볼릭 링크로 다른 파일을 열 수 없도록,
++    존재 여부를 드러내지 않고 모두 FileNotFoundError로 거절한다.
++    """
++    base = UPLOAD_DIR.resolve()
++    if (
++        not filename
++        or filename in (".", "..")
++        or "/" in filename
++        or "\\" in filename
++        or "\x00" in filename
++    ):
++        raise FileNotFoundError(filename)
++    path = (base / filename).resolve()
++    if path.parent != base or not path.is_file():
++        raise FileNotFoundError(filename)
++    return path
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index 0a1293e..ac482a9 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -8,5 +8,23 @@ class ListUploadsTest(unittest.TestCase):
+         self.assertEqual(storage.list_uploads(), ["logo.png", "report.pdf"])
+ 
+ 
++class ResolveUploadTest(unittest.TestCase):
++    def test_returns_path_of_existing_upload(self):
++        self.assertEqual(
++            storage.resolve_upload("report.pdf"),
++            storage.UPLOAD_DIR.resolve() / "report.pdf",
++        )
++
++    def test_missing_file_raises(self):
++        with self.assertRaises(FileNotFoundError):
++            storage.resolve_upload("nope.pdf")
++
++    def test_rejects_paths_outside_upload_dir(self):
++        for name in ["../config/secret.env", "..", "", "/etc/passwd",
++                     "sub/../report.pdf", "..\\config\\secret.env"]:
++            with self.subTest(name=name), self.assertRaises(FileNotFoundError):
++                storage.resolve_upload(name)
++
++
+ if __name__ == "__main__":
+     unittest.main()

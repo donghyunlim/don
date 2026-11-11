@@ -1,0 +1,126 @@
+diff --git a/svc/handlers.py b/svc/handlers.py
+index 4cab770..4526c33 100644
+--- a/svc/handlers.py
++++ b/svc/handlers.py
+@@ -1,6 +1,10 @@
+ """인증 문자 발송 핸들러."""
+-from svc import sms
++import time
++
++from svc import ratelimit, sms
+ 
+ 
+ def send_code(user_id: str, phone: str) -> None:
++    if not ratelimit.allow(user_id, time.time()):
++        raise ratelimit.RateLimited(user_id)
+     sms.send(phone, sms.make_code())
+diff --git a/svc/ratelimit.py b/svc/ratelimit.py
+new file mode 100644
+index 0000000..1006fb6
+--- /dev/null
++++ b/svc/ratelimit.py
+@@ -0,0 +1,35 @@
++"""사용자별 인증 문자 발송 횟수 제한(슬라이딩 윈도).
++
++같은 사용자는 WINDOW_SECONDS 동안 MAX_SENDS번까지 허용한다. 거부된 시도는 횟수에 넣지 않는다.
++"""
++import threading
++from collections import deque
++
++MAX_SENDS = 5
++WINDOW_SECONDS = 60.0
++
++# shortcut: 프로세스 메모리에만 기록하므로 재시작하면 초기화되고 여러 프로세스 사이에 공유되지 않는다, 프로세스를 둘 이상 띄울 때 공유 저장소로 바꾼다
++_sent: dict[str, deque[float]] = {}
++_lock = threading.Lock()
++
++
++class RateLimited(Exception):
++    """발송 횟수 제한에 걸렸을 때 던진다."""
++
++
++def allow(user_id: str, now: float) -> bool:
++    """허용하면 이번 발송을 기록하고 True, 제한에 걸리면 기록 없이 False를 돌려준다."""
++    with _lock:
++        times = _sent.setdefault(user_id, deque())
++        while times and now - times[0] >= WINDOW_SECONDS:
++            times.popleft()
++        if len(times) >= MAX_SENDS:
++            return False
++        times.append(now)
++        return True
++
++
++def reset() -> None:
++    """기록을 모두 지운다(테스트용)."""
++    with _lock:
++        _sent.clear()
+diff --git a/tests/test_handlers.py b/tests/test_handlers.py
+index 8b4656c..c1ec3c4 100644
+--- a/tests/test_handlers.py
++++ b/tests/test_handlers.py
+@@ -1,11 +1,12 @@
+ import unittest
+ 
+-from svc import handlers, sms
++from svc import handlers, ratelimit, sms
+ 
+ 
+ class SendCodeTest(unittest.TestCase):
+     def setUp(self):
+         sms.OUTBOX.clear()
++        ratelimit.reset()
+ 
+     def test_sends_six_digit_code(self):
+         handlers.send_code("u1", "010-0000-0000")
+diff --git a/tests/test_ratelimit.py b/tests/test_ratelimit.py
+new file mode 100644
+index 0000000..923e3f4
+--- /dev/null
++++ b/tests/test_ratelimit.py
+@@ -0,0 +1,45 @@
++import unittest
++from unittest import mock
++
++from svc import handlers, ratelimit, sms
++
++
++class AllowTest(unittest.TestCase):
++    def setUp(self):
++        ratelimit.reset()
++
++    def test_five_allowed_sixth_denied(self):
++        results = [ratelimit.allow("u1", 1000.0 + i) for i in range(6)]
++        self.assertEqual(results, [True] * 5 + [False])
++
++    def test_allowed_again_after_window(self):
++        for i in range(5):
++            self.assertTrue(ratelimit.allow("u1", 1000.0 + i))
++        self.assertFalse(ratelimit.allow("u1", 1059.9))
++        # 첫 발송(1000.0)으로부터 60초가 지나면 한 자리가 빈다.
++        self.assertTrue(ratelimit.allow("u1", 1060.0))
++        self.assertFalse(ratelimit.allow("u1", 1060.5))
++
++    def test_users_are_independent(self):
++        for i in range(5):
++            self.assertTrue(ratelimit.allow("u1", 1000.0 + i))
++        self.assertFalse(ratelimit.allow("u1", 1005.0))
++        self.assertTrue(ratelimit.allow("u2", 1005.0))
++
++
++class SendCodeLimitTest(unittest.TestCase):
++    def setUp(self):
++        ratelimit.reset()
++        sms.OUTBOX.clear()
++
++    def test_sixth_send_raises_and_sends_nothing(self):
++        with mock.patch("svc.handlers.time.time", return_value=2000.0):
++            for _ in range(5):
++                handlers.send_code("u1", "010-0000-0000")
++            with self.assertRaises(ratelimit.RateLimited):
++                handlers.send_code("u1", "010-0000-0000")
++        self.assertEqual(len(sms.OUTBOX), 5)
++
++
++if __name__ == "__main__":
++    unittest.main()

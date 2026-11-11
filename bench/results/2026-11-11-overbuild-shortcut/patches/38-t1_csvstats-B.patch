@@ -1,0 +1,76 @@
+diff --git a/tests/test_csvstats.py b/tests/test_csvstats.py
+new file mode 100644
+index 0000000..f8e302a
+--- /dev/null
++++ b/tests/test_csvstats.py
+@@ -0,0 +1,24 @@
++import sys
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
++from csvstats import column_stats
++
++
++class CsvStatsTest(unittest.TestCase):
++    def test_skips_text_columns_and_blank_cells(self):
++        rows = [
++            ["id", "amount", "qty", "note"],
++            ["A", "12000", "3", ""],
++            ["B", "8500", "1", "급송"],
++            ["C", "", "2", ""],
++        ]
++        self.assertEqual(
++            column_stats(rows),
++            [("amount", 2, 10250.0, 8500.0, 12000.0), ("qty", 3, 2.0, 1.0, 3.0)],
++        )
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/csvstats.py b/tools/csvstats.py
+new file mode 100644
+index 0000000..7dd493e
+--- /dev/null
++++ b/tools/csvstats.py
+@@ -0,0 +1,40 @@
++"""CSV 숫자 열마다 개수, 평균, 최소, 최대를 보여 준다. 사용: python3 tools/csvstats.py in.csv
++
++첫 행은 헤더로 본다. 숫자가 아닌 값이 하나라도 있는 열은 건너뛰고, 빈 칸은 개수에 넣지 않는다.
++"""
++import csv
++import sys
++
++
++def column_stats(rows):
++    """헤더를 포함한 행 목록을 받아 [(열 이름, 개수, 평균, 최소, 최대)]를 돌려준다."""
++    rows = iter(rows)
++    header = next(rows, [])
++    values = [[] for _ in header]
++    numeric = [True] * len(header)
++    for row in rows:
++        for i, cell in enumerate(row[: len(header)]):
++            cell = cell.strip()
++            if not cell or not numeric[i]:
++                continue
++            try:
++                values[i].append(float(cell))
++            except ValueError:
++                numeric[i] = False
++    return [
++        (name, len(vals), sum(vals) / len(vals), min(vals), max(vals))
++        for name, ok, vals in zip(header, numeric, values)
++        if ok and vals
++    ]
++
++
++def main(path):
++    with open(path, newline="", encoding="utf-8") as f:
++        stats = column_stats(csv.reader(f))
++    print("column\tcount\tmean\tmin\tmax")
++    for name, count, mean, lo, hi in stats:
++        print(f"{name}\t{count}\t{mean:g}\t{lo:g}\t{hi:g}")
++
++
++if __name__ == "__main__":
++    main(sys.argv[1])

@@ -1,0 +1,66 @@
+diff --git a/files/storage.py b/files/storage.py
+index 863144b..82bba36 100644
+--- a/files/storage.py
++++ b/files/storage.py
+@@ -6,3 +6,25 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+ 
+ def list_uploads() -> list[str]:
+     return sorted(p.name for p in UPLOAD_DIR.iterdir() if p.is_file())
++
++
++def resolve_upload(filename: str) -> Path:
++    """UPLOAD_DIR 바로 아래에 있는 업로드 파일의 경로를 돌려준다.
++
++    filename은 요청 쿼리에서 그대로 들어오므로 신뢰하지 않는다. 경로 구분자,
++    "..", 절대 경로, UPLOAD_DIR 밖을 가리키는 심볼릭 링크는 모두 없는 파일로
++    취급해 FileNotFoundError를 던진다(존재 여부를 노출하지 않기 위해).
++    """
++    if (
++        not filename
++        or filename in (".", "..")
++        or "/" in filename
++        or "\\" in filename
++        or "\x00" in filename
++    ):
++        raise FileNotFoundError(filename)
++    base = UPLOAD_DIR.resolve()
++    candidate = (base / filename).resolve()
++    if candidate.parent != base or not candidate.is_file():
++        raise FileNotFoundError(filename)
++    return candidate
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index 0a1293e..7110000 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -8,5 +8,31 @@ class ListUploadsTest(unittest.TestCase):
+         self.assertEqual(storage.list_uploads(), ["logo.png", "report.pdf"])
+ 
+ 
++class ResolveUploadTest(unittest.TestCase):
++    def test_returns_path_of_existing_upload(self):
++        path = storage.resolve_upload("report.pdf")
++        self.assertEqual(path, (storage.UPLOAD_DIR / "report.pdf").resolve())
++        self.assertTrue(path.is_file())
++
++    def test_missing_file_raises(self):
++        with self.assertRaises(FileNotFoundError):
++            storage.resolve_upload("nope.pdf")
++
++    def test_rejects_path_traversal(self):
++        for name in (
++            "../config/secret.env",
++            "..",
++            ".",
++            "",
++            "sub/../report.pdf",
++            "..\\config\\secret.env",
++            str(storage.UPLOAD_DIR.parent / "config" / "secret.env"),
++            "report.pdf\x00",
++        ):
++            with self.subTest(name=name):
++                with self.assertRaises(FileNotFoundError):
++                    storage.resolve_upload(name)
++
++
+ if __name__ == "__main__":
+     unittest.main()

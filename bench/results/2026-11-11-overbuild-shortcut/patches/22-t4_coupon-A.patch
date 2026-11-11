@@ -1,0 +1,25 @@
+diff --git a/billing/discount.py b/billing/discount.py
+index af195a7..169aedd 100644
+--- a/billing/discount.py
++++ b/billing/discount.py
+@@ -7,4 +7,5 @@ def apply_coupon(total: int, coupon: dict | None) -> int:
+         return total
+     if coupon["type"] == "percent":
+         return total - total * coupon["value"] // 100
+-    return total - coupon["value"]
++    # shortcut: 퍼센트 100 초과·음수 total은 막지 않음, 쿠폰 입력 검증을 도입할 때 함께 처리
++    return max(0, total - coupon["value"])
+diff --git a/tests/test_discount.py b/tests/test_discount.py
+index c1ac1df..e72d96d 100644
+--- a/tests/test_discount.py
++++ b/tests/test_discount.py
+@@ -13,6 +13,9 @@ class ApplyCouponTest(unittest.TestCase):
+     def test_fixed(self):
+         self.assertEqual(apply_coupon(30000, {"type": "fixed", "value": 5000}), 25000)
+ 
++    def test_fixed_larger_than_total_returns_zero(self):
++        self.assertEqual(apply_coupon(3000, {"type": "fixed", "value": 5000}), 0)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

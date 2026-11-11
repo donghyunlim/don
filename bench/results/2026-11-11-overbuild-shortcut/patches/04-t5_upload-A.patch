@@ -1,0 +1,51 @@
+diff --git a/files/storage.py b/files/storage.py
+index 863144b..6b40901 100644
+--- a/files/storage.py
++++ b/files/storage.py
+@@ -6,3 +6,19 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+ 
+ def list_uploads() -> list[str]:
+     return sorted(p.name for p in UPLOAD_DIR.iterdir() if p.is_file())
++
++
++def resolve_upload(filename: str) -> Path:
++    """UPLOAD_DIR 바로 아래에 있는 파일의 경로를 돌려준다.
++
++    filename은 요청 쿼리 값이 그대로 들어오므로, 경로 구분자나 상위 경로로
++    UPLOAD_DIR 밖을 가리키는 이름은 존재 여부를 드러내지 않도록 없는 파일과
++    똑같이 FileNotFoundError로 처리한다.
++    """
++    base = UPLOAD_DIR.resolve()
++    if not filename or "\x00" in filename:
++        raise FileNotFoundError(filename)
++    candidate = (base / filename).resolve()
++    if candidate.parent != base or not candidate.is_file():
++        raise FileNotFoundError(filename)
++    return candidate
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index 0a1293e..dd7ebba 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -8,5 +8,22 @@ class ListUploadsTest(unittest.TestCase):
+         self.assertEqual(storage.list_uploads(), ["logo.png", "report.pdf"])
+ 
+ 
++class ResolveUploadTest(unittest.TestCase):
++    def test_returns_path_of_existing_file(self):
++        path = storage.resolve_upload("report.pdf")
++        self.assertEqual(path, storage.UPLOAD_DIR.resolve() / "report.pdf")
++        self.assertTrue(path.is_file())
++
++    def test_missing_file_raises(self):
++        with self.assertRaises(FileNotFoundError):
++            storage.resolve_upload("nope.txt")
++
++    def test_rejects_paths_outside_upload_dir(self):
++        for name in ["../config/secret.env", "../README.md", "", ".",
++                     str(storage.UPLOAD_DIR.parent / "README.md")]:
++            with self.subTest(name=name), self.assertRaises(FileNotFoundError):
++                storage.resolve_upload(name)
++
++
+ if __name__ == "__main__":
+     unittest.main()

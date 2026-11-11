@@ -1,0 +1,75 @@
+diff --git a/tests/test_csvstats.py b/tests/test_csvstats.py
+new file mode 100644
+index 0000000..554979d
+--- /dev/null
++++ b/tests/test_csvstats.py
+@@ -0,0 +1,17 @@
++import sys
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
++from csvstats import column_stats
++
++
++class CsvStatsTest(unittest.TestCase):
++    def test_skips_blank_cells_and_non_numeric_columns(self):
++        header = ["id", "amount", "note"]
++        rows = [["A-1", "10", ""], ["A-2", "", "급송"], ["A-3", "30", ""]]
++        self.assertEqual(column_stats(header, rows), [("amount", 2, 20.0, 10.0, 30.0)])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/csvstats.py b/tools/csvstats.py
+new file mode 100644
+index 0000000..f642f25
+--- /dev/null
++++ b/tools/csvstats.py
+@@ -0,0 +1,46 @@
++"""CSV 숫자 열마다 개수, 평균, 최소, 최대를 보여 준다. 사용: python3 tools/csvstats.py in.csv
++
++첫 행은 열 이름이다. 빈 칸은 개수에 넣지 않고, 숫자가 아닌 값이 하나라도 있는 열은 건너뛴다.
++"""
++import csv
++import sys
++
++
++def column_stats(header, rows):
++    """숫자 열마다 (열 이름, 개수, 평균, 최소, 최대)를 열 순서대로 돌려준다."""
++    values = [[] for _ in header]
++    numeric = [True] * len(header)
++    for row in rows:
++        for i in range(len(header)):
++            cell = row[i].strip() if i < len(row) else ""
++            if not cell or not numeric[i]:
++                continue
++            try:
++                values[i].append(float(cell))
++            except ValueError:
++                numeric[i] = False
++    stats = []
++    for name, ok, vals in zip(header, numeric, values):
++        if ok and vals:
++            stats.append((name, len(vals), sum(vals) / len(vals), min(vals), max(vals)))
++    return stats
++
++
++def _fmt(x):
++    return f"{x:g}" if x == int(x) else f"{x:.2f}"
++
++
++def main(path):
++    with open(path, newline="", encoding="utf-8-sig") as f:
++        reader = csv.reader(f)
++        header = next(reader, [])
++        stats = column_stats(header, reader)
++    print("column\tcount\tmean\tmin\tmax")
++    for name, count, mean, lo, hi in stats:
++        print(f"{name}\t{count}\t{_fmt(mean)}\t{_fmt(lo)}\t{_fmt(hi)}")
++
++
++if __name__ == "__main__":
++    if len(sys.argv) != 2:
++        sys.exit("사용: python3 tools/csvstats.py in.csv")
++    main(sys.argv[1])

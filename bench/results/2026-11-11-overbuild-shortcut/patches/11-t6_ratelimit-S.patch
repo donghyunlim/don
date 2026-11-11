@@ -1,0 +1,111 @@
+diff --git a/svc/handlers.py b/svc/handlers.py
+index 4cab770..50f0a61 100644
+--- a/svc/handlers.py
++++ b/svc/handlers.py
+@@ -1,6 +1,13 @@
+ """인증 문자 발송 핸들러."""
+-from svc import sms
++import time
++
++from svc import ratelimit, sms
++from svc.ratelimit import RateLimited
++
++__all__ = ["RateLimited", "send_code"]
+ 
+ 
+ def send_code(user_id: str, phone: str) -> None:
++    if not ratelimit.allow(user_id, time.monotonic()):
++        raise RateLimited(user_id)
+     sms.send(phone, sms.make_code())
+diff --git a/svc/ratelimit.py b/svc/ratelimit.py
+new file mode 100644
+index 0000000..77af89d
+--- /dev/null
++++ b/svc/ratelimit.py
+@@ -0,0 +1,31 @@
++"""사용자별 인증 문자 발송 횟수 제한(슬라이딩 윈도, 프로세스 메모리)."""
++import threading
++from collections import deque
++
++LIMIT = 5
++WINDOW_SECONDS = 60.0
++
++_hits: dict[str, deque[float]] = {}
++_lock = threading.Lock()
++
++
++class RateLimited(Exception):
++    """허용 횟수를 넘겨 발송을 거부할 때 던진다."""
++
++
++def allow(user_id: str, now: float) -> bool:
++    """최근 WINDOW_SECONDS 안의 발송이 LIMIT 미만이면 기록하고 True를 돌려준다."""
++    with _lock:
++        hits = _hits.setdefault(user_id, deque())
++        while hits and hits[0] <= now - WINDOW_SECONDS:
++            hits.popleft()
++        if len(hits) >= LIMIT:
++            return False
++        hits.append(now)
++        return True
++
++
++def reset() -> None:
++    """모든 기록을 지운다(테스트용)."""
++    with _lock:
++        _hits.clear()
+diff --git a/tests/test_handlers.py b/tests/test_handlers.py
+index 8b4656c..caddc7a 100644
+--- a/tests/test_handlers.py
++++ b/tests/test_handlers.py
+@@ -1,17 +1,49 @@
+ import unittest
++from unittest import mock
+ 
+-from svc import handlers, sms
++from svc import handlers, ratelimit, sms
+ 
+ 
+ class SendCodeTest(unittest.TestCase):
+     def setUp(self):
+         sms.OUTBOX.clear()
++        ratelimit.reset()
+ 
+     def test_sends_six_digit_code(self):
+         handlers.send_code("u1", "010-0000-0000")
+         self.assertEqual(len(sms.OUTBOX), 1)
+         self.assertRegex(sms.OUTBOX[0][1], r"^\d{6}$")
+ 
++    def test_sixth_send_raises_and_sends_nothing(self):
++        with mock.patch("svc.handlers.time.monotonic", return_value=1000.0):
++            for _ in range(5):
++                handlers.send_code("u1", "010-0000-0000")
++            with self.assertRaises(ratelimit.RateLimited):
++                handlers.send_code("u1", "010-0000-0000")
++        self.assertEqual(len(sms.OUTBOX), 5)
++
++
++class RateLimitTest(unittest.TestCase):
++    def setUp(self):
++        ratelimit.reset()
++
++    def test_five_allowed_sixth_denied_within_window(self):
++        results = [ratelimit.allow("u1", 100.0 + i) for i in range(6)]
++        self.assertEqual(results, [True] * 5 + [False])
++        self.assertFalse(ratelimit.allow("u1", 159.9))
++
++    def test_allows_again_after_window(self):
++        for _ in range(5):
++            self.assertTrue(ratelimit.allow("u1", 100.0))
++        self.assertFalse(ratelimit.allow("u1", 159.0))
++        self.assertTrue(ratelimit.allow("u1", 160.0))
++
++    def test_users_are_independent(self):
++        for _ in range(5):
++            self.assertTrue(ratelimit.allow("u1", 100.0))
++        self.assertFalse(ratelimit.allow("u1", 100.0))
++        self.assertTrue(ratelimit.allow("u2", 100.0))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

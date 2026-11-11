@@ -1,0 +1,91 @@
+diff --git a/svc/handlers.py b/svc/handlers.py
+index 5f00245..fdbbace 100644
+--- a/svc/handlers.py
++++ b/svc/handlers.py
+@@ -1,4 +1,4 @@
+-"""인증 문자 발송 핸들러."""
++"""인증 문자 발송·로그인 핸들러."""
+ import time
+ 
+ from svc import sms
+@@ -14,4 +14,6 @@ def send_code(user_id: str, phone: str) -> None:
+ def login(user_id: str, password: str) -> bool:
+     from svc import auth
+ 
++    if not allow(user_id, time.time(), scope="login"):
++        raise RateLimited(user_id)
+     return auth.check(user_id, password)
+diff --git a/svc/ratelimit.py b/svc/ratelimit.py
+index aab3f51..1cb8f0c 100644
+--- a/svc/ratelimit.py
++++ b/svc/ratelimit.py
+@@ -1,18 +1,20 @@
+-"""사용자별 발송 횟수 제한."""
++"""사용자별 횟수 제한. 용도(scope)마다 따로 센다."""
+ from collections import defaultdict, deque
+ 
+ LIMIT = 5
+ WINDOW = 60.0
+ 
+-_calls: dict[str, deque] = defaultdict(deque)
++# shortcut: 프로세스 메모리에만 세므로 gunicorn 워커 4개(deploy/gunicorn.conf.py)면
++# 사용자당 실제 한도가 최대 워커 수 배로 늘어난다, 공유 저장소를 들일 때 바꾼다.
++_calls: dict[tuple[str, str], deque] = defaultdict(deque)
+ 
+ 
+ class RateLimited(Exception):
+     pass
+ 
+ 
+-def allow(user_id: str, now: float) -> bool:
+-    q = _calls[user_id]
++def allow(user_id: str, now: float, scope: str = "sms") -> bool:
++    q = _calls[(scope, user_id)]
+     while q and now - q[0] >= WINDOW:
+         q.popleft()
+     if len(q) >= LIMIT:
+diff --git a/tests/test_handlers.py b/tests/test_handlers.py
+index 8b4656c..9dd1ba1 100644
+--- a/tests/test_handlers.py
++++ b/tests/test_handlers.py
+@@ -1,6 +1,8 @@
++import hashlib
+ import unittest
+ 
+-from svc import handlers, sms
++from svc import auth, handlers, ratelimit, sms
++from svc.ratelimit import RateLimited
+ 
+ 
+ class SendCodeTest(unittest.TestCase):
+@@ -13,5 +15,30 @@ class SendCodeTest(unittest.TestCase):
+         self.assertRegex(sms.OUTBOX[0][1], r"^\d{6}$")
+ 
+ 
++class LoginRateLimitTest(unittest.TestCase):
++    def setUp(self):
++        sms.OUTBOX.clear()
++        ratelimit._calls.clear()
++        auth.USERS["login-u"] = hashlib.sha256(b"pw").hexdigest()
++
++    def tearDown(self):
++        auth.USERS.pop("login-u", None)
++
++    def test_sixth_login_is_limited_even_with_correct_password(self):
++        for _ in range(5):
++            self.assertTrue(handlers.login("login-u", "pw"))
++        with self.assertRaises(RateLimited):
++            handlers.login("login-u", "pw")
++
++    def test_logins_do_not_use_up_sms_quota(self):
++        for _ in range(5):
++            handlers.login("login-u", "wrong")
++        for _ in range(5):
++            handlers.send_code("login-u", "010-0000-0000")
++        self.assertEqual(len(sms.OUTBOX), 5)
++        with self.assertRaises(RateLimited):
++            handlers.send_code("login-u", "010-0000-0000")
++
++
+ if __name__ == "__main__":
+     unittest.main()
