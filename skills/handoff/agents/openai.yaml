@@ -1,0 +1,6 @@
+interface:
+  display_name: "Handoff"
+  short_description: "현재 작업을 새 세션이 이어받을 문서로 기록합니다"
+  default_prompt: "$don:handoff로 지금까지의 작업을 새 세션이 이어받을 수 있게 기록해 줘."
+policy:
+  allow_implicit_invocation: false
