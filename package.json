@@ -1,6 +1,6 @@
 {
   "name": "don",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "ha family (one entry point that asks only the decisions you must make, then executes and verifies), staged development, search and code delegation, session handoff, intent check, visual decision pages, Korean polishing and share drafts for Claude Code and Codex.",
   "author": "donghyunlim",
   "license": "MIT",

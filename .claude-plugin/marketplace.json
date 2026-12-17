@@ -9,7 +9,7 @@
     {
       "name": "don",
       "description": "ha family entry point plus staged development, delegation, handoff, intent check, visual decision pages, Korean writing, and own-voice messaging skills",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "source": "./",
       "category": "productivity",
       "tags": ["orchestration", "agents", "staged-development", "delegation"]
